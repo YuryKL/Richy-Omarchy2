@@ -37,19 +37,27 @@ fixed here. Sources: repo audit + live proofs, 2026-12-22 (details in
 | # | Quirk | Workaround |
 |---|---|---|
 | D1 | `rex.every` timers are pure Lua — no exec/call/os.execute, mutations don't redraw | push model: `rex -s SESSION do richy.status.refresh` after writes |
-| D2 | Blocks don't know their session (`self.session_id` nil) → no self-close | dismiss is visual; close via CLI/window |
+| D2 | Blocks don't know their session (`self.session_id` nil) → no self-close | **fixed**: creators thread `session_id` through layout options; q (handoff) / any key (attention) self-close via attach → describe_block → detach_block → block.close → close_window-if-empty. Verified: shared window keeps siblings, sole window disappears |
 | D3 | A block created in an unviewed tab stays blank until first size | `rex block call -b <ID> resize '{"columns":W,"rows":H}'` |
 | D4 | init.lua actions/registers apply at `rex config reload`, not plugin restart | reload after edits |
 | D5 | Block targeting accepts only full `block:…` ids | resolve via `block ls --json | jq` |
 | D6 | Omarchy's emoji-completion toggle (shell `emojis` plugin) grabs **ctrl+alt+h** via a layer-shell intercept — invisible to `hyprctl binds`, so chord choice must be physically tested. Richy access chord is now **ctrl+alt+o** | this file; `~/.config/rex` history |
+| D7 | `rex.call(method, args)` returns `result, err` — failures give **nil + message, never raise**; discarding the second value hides every error | always capture both |
+| D8 | Session-scoped plugin calls 409 "stream is not attached" until `rex.call("session.attach", {session_id=…})`; `rex.invoke` runs **actions**, not API methods; plugin-env `rex.session` is empty (sugar lives in config/script envs) | attach first; use `rex.call` in plugins, `rex.session.*` in init.lua |
+| D9 | `rex api ls` truncates the method list — `new_split`/`new_block`/`new_layer` only appear in `help.all` | `rex api call help.all '{}'` |
 
 ## Work order (from the plan)
 
 - [x] P0 — plugin vendored here (`presentation/rex/`)
+- [x] chord UX v2 — ctrl+alt+o splits handoff into the **current tab** (no
+      context switch); q self-closes; ctrl+alt+r / `richy_agent_open` raises
+      the Richy Terminal (verified `{"status":"focused"}`); universal close
+      is Ctrl+Shift+W (`client.close`)
+- [ ] physical test: ctrl+alt+o v2 (in-tab split) and ctrl+alt+r — awaiting
+      Yury's keypresses; bind ctx + split errors log to the plugin dump
 - [ ] A1+A2 — launcher profile for the rex presentation (client-fidelity test: full TUI, shared server, same `/` commands)
 - [ ] B1 — `./richy attention` gains the guarded rex push
 - [ ] A2/B4/B5 — decisions recorded above get a config surface
 - [ ] B3 — `setup --presentation rex`
 - [ ] chat-continuity live test (full opencode, shared server, close/reopen, `./richy resume`)
 - [ ] by-use tests for the rex profile (capture-based)
-- [ ] physical test: `ctrl+alt+o` opens the Handoff tab (awaiting first press)

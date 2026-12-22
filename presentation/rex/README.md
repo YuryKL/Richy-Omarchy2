@@ -29,11 +29,20 @@ rex api call server.plugin_restart '{"name":"richy"}'
 rex -s <session> do richy_handoff_show      # latest handoff in a focused tab
 rex -s <session> do richy.status.refresh    # push after a checkpoint/note
 rex -s <session> do richy_attention kind=done message="finished"   # or kind=question
+rex do richy_agent_open                     # raise the Richy Terminal (selected agent)
 ```
 
-In the client: click the handoff pane and use `n`/`p` (record), `r` (latest),
-`j/k/↑↓/g/G/PgUp/PgDn` (scroll). `ctrl+alt+o` opens the handoff tab from any
-pane. The attention note dismisses on any key.
+Client chords (after `rex config reload`):
+
+| chord | does |
+|---|---|
+| `ctrl+alt+o` | open the latest handoff **inside the current tab** (splits the focused pane; no context switch) |
+| `ctrl+alt+r` | raise the Richy Terminal, starting its service if needed |
+
+In the handoff pane: `n`/`p` (record), `r` (latest), `j/k/↑↓/g/G/PgUp/PgDn`
+(scroll), **`q` closes the pane** (and its tab if it was the only pane).
+The attention note closes on any key. Universal Rex close: **Ctrl+Shift+W**
+(`client.close` — focused pane, or the tab when it has one pane).
 
 ## Status
 

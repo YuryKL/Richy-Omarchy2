@@ -31,6 +31,18 @@
 --   and os.execute all refuse to run there, and state mutations from a timer
 --   do not redraw. Refresh therefore arrives as a push: the harness runs
 --   rex -s SESSION do richy.status.refresh after writing a record.
+--
+--   rex.call(method, args) returns result, err - a failed call gives nil and
+--   a message, it does not raise. Session-scoped methods need
+--   rex.call("session.attach", { session_id = ... }) first, else 409 "stream
+--   is not attached to session". rex.invoke(name, args) runs ACTIONS, not
+--   API methods. The plugin env's rex.session table is empty; the
+--   rex.session.* sugar (new_window, new_split, ...) exists in the config
+--   and script envs. Self-close recipe: attach, describe_block (yields the
+--   block's window_id), detach_block, block.close, then session.close_window
+--   if the window became empty. Creators thread session_id through options.
+--   rex api ls truncates: help.all lists every method (new_split/new_block/
+--   new_layer only appear there).
 
 local dump_path = "/tmp/opencode/rex-plugin-dump.txt"
 
@@ -173,6 +185,36 @@ local function goto_record(self, idx, where)
 end
 
 -- ------------------------------------------------------------- block: hello --
+-- Close this block's pane without touching siblings: detach it from its
+-- window, close the detached block, and close the window only if it became
+-- empty. The session id arrives through options from the creator (bind or
+-- action); blocks do not know their own session otherwise.
+local function close_self(self)
+  local sid = self.options and self.options.session_id
+  if type(sid) ~= "string" then return false end
+  -- Session-scoped calls need the plugin's stream attached to the session.
+  local _, aerr = rex.call("session.attach", { session_id = sid })
+  if aerr ~= nil then return false end
+  local d = rex.call("session.describe_block", { session_id = sid, block_id = self.id })
+  local wid = d and d.block and d.block.window_id
+  rex.call("session.detach_block", { session_id = sid, block_id = self.id })
+  rex.call("block.close", { session_id = sid, block_id = self.id })
+  if type(wid) == "string" then
+    local v = rex.call("session.view", { session_id = sid })
+    for _, w in ipairs((v and v.windows) or {}) do
+      if w.window_id == wid then
+        local n = 0
+        for _, l in ipairs(w.layers or {}) do n = n + #(l.blocks or {}) end
+        if n == 0 then
+          rex.call("session.close_window", { session_id = sid, window_id = wid })
+        end
+        break
+      end
+    end
+  end
+  return true
+end
+
 rex.block_type {
   name = "richy.demo.hello",
   title = "Richy Hello",
@@ -206,6 +248,13 @@ rex.block_type {
   },
   key = function(self, ev)
     if not ev or not ev.key then return end
+    if ev.key == "q" then
+      if not close_self(self) then
+        self.state.err = "no session id in options - close with Ctrl+Shift+W"
+        self.state.rows = nil
+      end
+      return
+    end
     local rows_n = #(self.state.rows or {})
     local h = self.state.h or 24
     local page = math.max(1, h - 3)
@@ -249,6 +298,7 @@ rex.block_type {
       { key = "r", label = "latest" },
       { key = "n/p", label = "record" },
       { key = "↑↓ j/k g/G", label = "scroll" },
+      { key = "q", label = "close" },
     }
     frame:print(1, 2, st_title("Richy Handoff"))
     local meta = "record " .. tostring(self.state.record_idx or 1)
@@ -287,11 +337,11 @@ rex.block_type {
   end,
   key = function(self, ev)
     if not ev or not ev.key then return end
-    -- Close the pane outright when the session id is known; otherwise mark it.
-    if type(self.session_id) == "string" then
-      rex.call("block.close", { session_id = self.session_id, block_id = self.id })
+    -- Any key closes the note outright; visual dismiss only if the creator
+    -- did not thread a session id through options.
+    if not close_self(self) then
+      self.state.dismissed = true
     end
-    self.state.dismissed = true
   end,
   draw = function(self, frame)
     local w, h = frame_size(frame)
