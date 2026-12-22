@@ -52,6 +52,7 @@ resume_command.add_argument("--hook", action="store_true", help=argparse.SUPPRES
 commands.add_parser("skills")
 attention = commands.add_parser("attention", help="bring Richy forward for a question or completed work")
 attention.add_argument("reason", choices=("question", "done"))
+attention.add_argument("--message", default="", help="short text shown with the Rex attention note")
 commands.add_parser("terminal-width", help="measure the startup terminal on workspace 1")
 launcher = commands.add_parser("check-launcher", help="validate a desktop entry and report warnings as well as errors")
 launcher.add_argument("path", type=Path, help="path to the .desktop file")
@@ -103,6 +104,8 @@ elif args.action == "attention":
         os.replace(out.name, folder / "attention")
     finally:
         Path(out.name).unlink(missing_ok=True)
+    from _tools import presentation
+    presentation.push(args.reason, args.message)
 elif args.action == "terminal-width":
     from _tools.terminal_width import main
     sys.exit(main())

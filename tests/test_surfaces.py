@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from _tools import attention
+from _tools import attention, presentation
 from _tools.marketplace.search import grade, FIELDS
 from tests.evals import navigation
 from tests.by_use import focus
@@ -28,8 +28,12 @@ class Surfaces(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
         shutil.copy2(ROOT / "richy", self.home)
-        self.env = dict(os.environ, CODEX_THREAD_ID="", RICHY_CHAT_ID="",
+        (self.home / "_tools").mkdir()
+        shutil.copy2(ROOT / "_tools/presentation.py", self.home / "_tools/presentation.py")
+        self.env = dict(os.environ, HOME=str(self.home), CODEX_THREAD_ID="", RICHY_CHAT_ID="",
                         OPENCODE_SESSION_ID="", CLAUDE_CODE_SESSION_ID="")
+        for key in ("RICHY_PRESENTATION", "RICHY_REX_SESSION"):
+            self.env.pop(key, None)
 
     def cli(self, *args):
         return subprocess.check_output([self.home / "richy", *args], cwd=self.home,
@@ -55,6 +59,34 @@ class Surfaces(unittest.TestCase):
                 self.assertEqual(attention.take_request(), reason.encode())
                 self.assertIsNone(attention.take_request())
 
+    def test_attention_pushes_to_rex_when_selected(self):
+        log = self.home / "rex-args"
+        rex = self.home / "rex"
+        rex.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/rex-args"\n')
+        rex.chmod(0o700)
+        old = self.env["PATH"]
+        self.addCleanup(self.env.__setitem__, "PATH", old)
+        self.env["PATH"] = str(self.home) + ":" + old
+        self.cli("attention", "done")
+        self.assertFalse(log.exists())
+        with patch.dict(os.environ, {"HOME": str(self.home)}):
+            path = presentation.write("rex", "Agent")
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.cli("attention", "done", "--message", "all done")
+        expected = ["-s", "Agent", "do", "richy_attention", "kind=done", "message=all done"]
+        self.assertEqual(log.read_text().splitlines(), expected)
+        self.env["RICHY_PRESENTATION"] = "terminal"
+        self.cli("attention", "question")
+        self.assertEqual(log.read_text().splitlines(), expected)
+
+    def test_presentation_choice_round_trip(self):
+        with patch.dict(os.environ, {"HOME": str(self.home)}, clear=True):
+            self.assertEqual(presentation.read(), {"presentation": "terminal", "rex_session": "Richy"})
+            self.assertEqual(presentation.write("rex", "Work"),
+                             self.home / ".local/share/richy/presentation.json")
+            self.assertEqual(presentation.read(), {"presentation": "rex", "rex_session": "Work"})
+            self.assertEqual(presentation.push("done", rex=str(self.home / "missing")), False)
+
     def test_skills(self):
         for name in ("zeta", "alpha", "unregistered"):
             path = self.home / ".agents/skills" / name
@@ -71,7 +103,6 @@ class Surfaces(unittest.TestCase):
     def test_agent(self):
         # Run the actual launcher with a synthetic Codex, no new chat.
         tools = self.home / "_tools"
-        tools.mkdir()
         for name in ("agent", "harness.py", "connections.py", "guard.py"):
             shutil.copy2(ROOT / "_tools" / name, tools)
         subprocess.run(["git", "init", "-q"], cwd=self.home, check=True)

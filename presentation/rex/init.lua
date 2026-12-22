@@ -26,6 +26,11 @@ local function agent_layout()
       cwd = AGENT.root,
       shell = "none",
       exit = { on_completion = false },
+      -- Launched for the Rex presentation: `./richy attention` pushes here too.
+      env = {
+        RICHY_PRESENTATION = "rex",
+        RICHY_REX_SESSION = AGENT.session,
+      },
     },
   }
 end

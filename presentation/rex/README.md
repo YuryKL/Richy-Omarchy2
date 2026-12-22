@@ -51,6 +51,19 @@ In the handoff pane: `n`/`p` (record), `r` (latest), `j/k/↑↓/g/G/PgUp/PgDn`
 The attention note closes on any key. Universal Rex close: **Ctrl+Shift+W**
 (`client.close` — focused pane, or the tab when it has one pane).
 
+## Attention from any Richy agent
+
+```sh
+./richy attention question --message "Which database?"   # or done
+```
+
+Writes the usual runtime signal and, when the presentation is `rex`, pushes the
+note into the `rex_session` (default `Richy`). Choose the presentation in
+`~/.local/share/richy/presentation.json` (`{"presentation":"rex","rex_session":"Richy"}`)
+or per launch with `RICHY_PRESENTATION=rex` / `RICHY_REX_SESSION` — the Agent
+terminal created by `ctrl+alt+r` sets both. Guarded: no `rex` on PATH or a
+failed call never breaks the terminal signal.
+
 ## Status
 
 - [x] Blocks proven live (2026-12-22): styled rendering, record navigation,

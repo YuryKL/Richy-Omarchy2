@@ -18,7 +18,7 @@ fixed here. Sources: repo audit + live proofs, 2026-12-22 (details in
 
 | # | Issue | Evidence | Status |
 |---|---|---|---|
-| B1 | `./richy attention` = runtime file + 2 systemd units + 127-line daemon (hyprctl focus, screensaver kill, tmux popup). Rex replaces it with one action + ~45-line block | `attention.py`, `richy-attention.{service,path}`; proof: `richy_attention` action, client-side verified via OCR | **proven** → wire into `./richy attention` as a guarded push (P1) |
+| B1 | `./richy attention` = runtime file + 2 systemd units + 127-line daemon (hyprctl focus, screensaver kill, tmux popup). Rex replaces it with one action + ~45-line block | `attention.py`, `richy-attention.{service,path}`; proof: `richy_attention` action, client-side verified via OCR | **fixed** (2026-12-22): `./richy attention REASON [--message TEXT]` still writes the runtime file, then pushes `rex -s <session> do richy_attention` when the presentation is `rex` (`_tools/presentation.py`: `~/.local/share/richy/presentation.json` `{presentation, rex_session}`, overridden by env `RICHY_PRESENTATION`/`RICHY_REX_SESSION`; guarded by `rex` on PATH, 15s timeout, failures ignored). `presentation/rex/init.lua` sets those env vars on the Agent terminal (`env` option verified live: printed `ENV=rex`). Live: `./richy attention done --message "B1 live test"` created an active window in the Richy session showing `✓ DONE · raised 16:48:48 · B1 live test`; closed cleanly. Old terminal watcher unit still active (retire in B3/B4) |
 | B2 | `show` presentation half (open/reveal/preview/find/web, 293 + 160 lines of Hyprland dispatch) duplicates `rex open` + `viewer.file` + `fs.browser` | proofs today: viewer rendered `demo.md`; browser hints; `rex open --help` (URLs+files, localhost forwarding) | **proven pieces** → decide which `show` subcommands to re-route vs keep |
 | B3 | No setup profile: `--desktop` conflates install of terminal stack with Richy itself | `setup --help` flags | **open** → `--presentation {terminal,rex,none}` (P2) |
 | B4 | Hub picker binds its shortcut inside the richy tmux server only; F9 is lost outside the terminal | `hub_launch.py:112-121` `sync_key()` mux commands | **decision** → hub stays a CLI (`./richy hub` in any tty) or gets a Rex block later |
@@ -69,7 +69,8 @@ fixed here. Sources: repo audit + live proofs, 2026-12-22 (details in
       Remote Hosts, or palette → "Turn on remote control for …") so
       `session.select` is allowed, then presses `ctrl+alt+r`
 - [x] A1+A2 — full OpenCode TUI launcher (`opencode --standalone --prompt START` + `OPENCODE_CONFIG_CONTENT` model/agent); guard adapted for the full-TUI shape
-- [ ] B1 — `./richy attention` gains the guarded rex push
+- [x] B1 — `./richy attention` pushes to Rex when presentation is rex (file +
+      env marker on the Agent terminal); `--message` shown in the note
 - [ ] A2/B4/B5 — decisions recorded above get a config surface
 - [ ] B3 — `setup --presentation rex`
 - [ ] chat-continuity live test (full opencode, shared server, close/reopen, `./richy resume`)
