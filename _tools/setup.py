@@ -18,6 +18,7 @@ import development
 import integrations
 import desktop_options
 import install_desktop
+import presentation
 import worker_github
 import updater
 
@@ -231,6 +232,9 @@ def main():
     parser.add_argument("--social", action="store_true", help="install the locked MCP dependencies using npm")
     parser.add_argument("--desktop", action="store_true", help="install the Omarchy launcher and attention watcher")
     desktop_options.arguments(parser)
+    parser.add_argument("--presentation", choices=("terminal", "rex"),
+                        help="where attention signals appear: the Omarchy desktop terminal or Rex")
+    parser.add_argument("--rex-session", help="Rex session that shows Richy attention (default Richy)")
     parser.add_argument("--provider", choices=connections.PROVIDERS, help="client for new chats and workers")
     parser.add_argument("--dev", action="store_true", help="only check/install development dependencies")
     parser.add_argument("--codex-auto-review", action=argparse.BooleanOptionalAction,
@@ -260,6 +264,8 @@ def main():
         return 0
     if args.probe_claude_mode and not args.permissions:
         parser.error("--probe-claude-mode requires --permissions.")
+    if args.rex_session and args.presentation != "rex":
+        parser.error("--rex-session requires --presentation rex.")
     if args.permissions:
         if any(v != parser.get_default(k) for k, v in vars(args).items()
                if k not in ("permissions", "probe_claude_mode")):
@@ -293,6 +299,7 @@ def main():
     if args.check or args.verify or args.desktop_plan:
         if (choices or args.provider or args.model or args.auto_updates or args.tracker or args.langfuse or args.social or args.auto_file
                 or (not args.desktop_plan and desktop_options.requested(args))
+                or args.presentation is not None or args.rex_session is not None
                 or args.project is not None or args.slots is not None):
             parser.error("Use a separate setup command to make changes.")
         if args.desktop_plan:
@@ -384,11 +391,24 @@ def main():
             ensure_langfuse(interactive)
         data["langfuse"] = enabled
     custom = desktop_options.requested(args)
-    guided = interactive and not custom and yes("Install Richy Terminal and enable desktop attention signals?")
+    guided = (interactive and not custom and not args.presentation
+              and yes("Install Richy Terminal and enable desktop attention signals?"))
     if guided:
         args.desktop = True
     if custom or guided:
         desktop_options.configure(ROOT, args, yes if guided else None)
+    if args.presentation == "rex":
+        session = args.rex_session or "Richy"
+        installed = presentation.install(ROOT, session)
+        stopped = presentation.stop_terminal_watcher()
+        print(f"Rex presentation: plugin in {installed['config']}, attention signals go to session {session}.")
+        if installed["backup"]:
+            print(f"Previous Rex config saved as {installed['backup']}.")
+        if stopped:
+            print("Stopped the desktop attention watcher.")
+        print("Run rex config reload (or restart the Rex client) to load the plugin and chords.")
+    elif args.presentation == "terminal":
+        presentation.write("terminal")
     connections.save(ROOT, data)
     if choices:
         connections.save_review(ROOT, choices)

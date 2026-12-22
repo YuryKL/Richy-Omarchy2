@@ -8,7 +8,15 @@ upstream block support).
 Nothing here is required to run Richy. The engine, the Richy Terminal, and
 this presentation layer are independent.
 
-## Files
+## Install
+
+```sh
+./richy setup --presentation rex --rex-session Richy   # plugin + config + stops terminal watcher
+rex config reload                                      # registers actions and the chord
+rex api call server.plugin_restart '{"name":"richy"}'
+```
+
+Manual install (same files):
 
 | File | Installs to |
 |---|---|
