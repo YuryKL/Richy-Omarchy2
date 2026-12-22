@@ -1,4 +1,5 @@
 """Translate Richy launches to native CLI arguments. Never invoke a shell."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -17,7 +18,7 @@ def require_opencode():
     result = subprocess.run(["opencode", "--version"], capture_output=True, text=True, timeout=15)
     version = result.stdout.strip().removeprefix("opencode ").lstrip("v").split(".")
     if result.returncode or len(version) < 2 or version[0] != "2" or not version[1].isdigit() or int(version[1]) < 5:
-        raise ValueError("Richy needs OpenCode 2.5.x or newer in the 2.x series (mini and standalone).")
+        raise ValueError("Richy needs OpenCode 2.5.x or newer in the 2.x series.")
 
 
 def command(settings, worker=False, *, machine=None):
@@ -41,12 +42,23 @@ def command(settings, worker=False, *, machine=None):
     require_opencode()
     if worker:
         return ["opencode", "run", "--standalone", *model]
-    agent = []
+    # The full interactive TUI (not mini). It takes model and agent from
+    # config (OPENCODE_CONFIG_CONTENT), never --model/--agent flags; see
+    # opencode_config. --standalone keeps a private server that carries the
+    # Richy plugin env and config; sessions still live in the shared database.
+    return ["opencode", "--standalone", "--prompt", START]
+
+
+def opencode_config(settings, machine):
+    """Config overrides for the full OpenCode TUI: its config, not flags, selects model and agent."""
+    config = {}
+    if settings.get("model"):
+        config["model"] = settings["model"]
     if (machine or {}).get("opencode_ask") is True:
         import provider_review
         provider_review.check_ask()
-        agent = ["--agent", "richy-ask"]
-    return ["opencode", "mini", "--standalone", *model, *agent, "--prompt", START]
+        config["default_agent"] = "richy-ask"
+    return config
 
 
 def environment(binary):
@@ -77,6 +89,12 @@ def launch(picker=False):
         return
     args = command(settings, machine=machine)
     env = environment(args[0])
+    if args[0] == "opencode" and "run" not in args:
+        config = opencode_config(settings, machine)
+        if config:
+            base = json.loads(env.get("OPENCODE_CONFIG_CONTENT") or "{}")
+            base.update(config)
+            env["OPENCODE_CONFIG_CONTENT"] = json.dumps(base)
     if args[0] == "claude":
         args[1:1] = ["--session-id", env["RICHY_CHAT_ID"]]
     import guard

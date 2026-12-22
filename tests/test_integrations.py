@@ -61,7 +61,9 @@ class Integrations(unittest.TestCase):
     def test_native_launches_are_isolated_and_switch_clears_model(self):
         body = 'test -z "${CODEX_THREAD_ID:-}"\necho "$RICHY_CHAT_ID"\nprintf "%s\\n" "$@"'
         self.shim("claude", body)
-        self.shim("opencode", 'if [ "$1" = --version ]; then echo "opencode v2.5.1"; exit; fi\n' + body)
+        self.shim("opencode", 'if [ "$1" = --version ]; then echo "opencode v2.5.1"; exit; fi\n'
+                  'test -z "${CODEX_THREAD_ID:-}"\necho "$RICHY_CHAT_ID"\nprintf "%s\\n" "$@"\n'
+                  'printf "CONFIG %s\\n" "${OPENCODE_CONFIG_CONTENT:-}"')
         self.cli("./richy", "setup", "--non-interactive", "--provider", "claude", "--model", "sonnet", "--slots", "3")
         first = self.cli("./_tools/agent").splitlines()
         self.assertEqual(first[1:7], ["--session-id", first[0], "--model", "sonnet", "--permission-mode", "default"])
@@ -72,9 +74,10 @@ class Integrations(unittest.TestCase):
         for name, model in (("opencode", "google/gemini-demo"), ("grok", "xai/grok-test")):
             self.cli("./richy", "integrations", "use", name, model)
             self.cli("./richy", "setup", "--non-interactive", "--langfuse", "off")
-            args = self.cli("./_tools/agent").splitlines()
-            self.assertEqual(args[1:6], ["mini", "--standalone", "--model", model, "--prompt"])
-            self.assertIn("./richy resume", args[-1])
+            lines = self.cli("./_tools/agent").splitlines()
+            self.assertEqual(lines[1:3], ["--standalone", "--prompt"])
+            self.assertIn("./richy resume", lines[3])
+            self.assertEqual(json.loads(lines[4].removeprefix("CONFIG "))["model"], model)
         self.assertEqual(json.loads(self.settings.read_text())["slots"], 3)
 
     def test_reviewer_choices_are_local_and_reversible(self):
@@ -105,7 +108,10 @@ class Integrations(unittest.TestCase):
                 patch.object(harness.shutil, "which", return_value="opencode"):
             for name in ("opencode", "grok"):
                 args = harness.command({"provider": name}, machine={"opencode_ask": True})
-                self.assertIn("richy-ask", args)
+                config = harness.opencode_config({"provider": name}, machine={"opencode_ask": True})
+                self.assertEqual(config.get("default_agent"), "richy-ask")
+                self.assertNotIn("--agent", args)
+                self.assertNotIn("mini", args)
                 self.assertNotIn("--auto", args)
             agents[0]["permissions"].append({"action": "shell", "resource": "private", "effect": "deny"})
             self.assertRaises(ValueError, review.check_ask)

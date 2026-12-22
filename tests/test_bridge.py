@@ -89,6 +89,21 @@ class PortableTools(unittest.TestCase):
         with self.assertRaises(ValueError):
             guard.attach(c, env, settings, ROOT)
 
+    def test_guard_full_tui_takes_agent_and_model_from_config(self):
+        import guard
+        settings = {"guarded_tools": True, "opencode_review": True}
+        args = ["opencode", "--standalone", "--prompt", "start"]
+        env = {"OPENCODE_CONFIG_CONTENT": json.dumps({"model": "m/x", "default_agent": "richy-ask"})}
+        with patch.object(guard, "check_profile") as check:
+            guard.attach(args, env, settings, ROOT)
+            check.assert_called_once()
+        config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+        self.assertEqual(config["default_agent"], "build")
+        self.assertEqual(config["model"], "m/x")
+        self.assertIn({"action": "edit", "resource": "*", "effect": "ask"}, config["permissions"])
+        self.assertNotIn("--agent", args)
+        self.assertTrue(args[-1].startswith("start Use the injected checkpoint"))
+
     def test_guard_requires_loaded_denials(self):
         import guard
         fake = [{"id": "build", "permissions": [{"action": "*", "effect": "allow", "resource": "*"}]}]

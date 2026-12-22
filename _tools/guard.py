@@ -76,14 +76,23 @@ def attach(args, env, settings, root, worker=False):
         for action in ("shell", "external_directory", "task", "subagent"):
             config.setdefault("permissions", []).append({"action": action, "resource": "*", "effect": "deny"})
             config.setdefault("policy", []).append({"action": "tool.use", "resource": action + ":*", "effect": "deny"})
-        if "--agent" in args:
-            # The ask-first profile also asks for host shell access. Retain its edit prompt only.
-            i = args.index("--agent")
-            if args[i+1] != "richy-ask":
+        if "mini" not in args and "run" not in args:
+            # The full TUI reads its agent from config, not flags.
+            if config.get("default_agent") not in (None, "build", "richy-ask"):
                 raise ValueError("Unsupported agent in guarded mode.")
-            del args[i:i+2]
-            config["permissions"].append({"action": "edit", "resource": "*", "effect": "ask"})
-        args[2:2] = ["--agent", "build"]
+            if config.get("default_agent") == "richy-ask":
+                # The ask-first profile also asks for host shell access. Retain its edit prompt only.
+                config["permissions"].append({"action": "edit", "resource": "*", "effect": "ask"})
+            config["default_agent"] = "build"
+        else:
+            if "--agent" in args:
+                # The ask-first profile also asks for host shell access. Retain its edit prompt only.
+                i = args.index("--agent")
+                if args[i+1] != "richy-ask":
+                    raise ValueError("Unsupported agent in guarded mode.")
+                del args[i:i+2]
+                config["permissions"].append({"action": "edit", "resource": "*", "effect": "ask"})
+            args[2:2] = ["--agent", "build"]
         if not worker:
             args[-1] += (" Use the injected checkpoint and the client skill list. Save with richy_checkpoint."
                          " Use richy_sandbox_run for allowed tests. Host shell access is disabled.")

@@ -10,8 +10,8 @@ fixed here. Sources: repo audit + live proofs, 2026-12-22 (details in
 
 | # | Issue | Evidence | Status |
 |---|---|---|---|
-| A1 | `harness.py` substitutes the client: `opencode mini --standalone` — mini is OpenCode's "minimal interactive interface" (fewer `/` commands, `ctrl+p` menu behavior) and `--standalone` uses a private server, so sessions differ from the terminal one | `opencode mini --help`; `harness.py:49`; version gate `harness.py:16-20` requires 2.5+ "mini and standalone" | **open** → launcher profile: rex profile = full TUI + shared background service |
-| A2 | The launch is wrapped by `guard.attach` (stdio bridge, `RICHY_REVIEW_EDITS`, `check_profile` refusing launch unless deny-rules confirm) + optional `--agent richy-ask` + injected `START` prompt | `guard.py:1,32-44`; `harness.py:11-13,45-48` | **decision** → these are safety/behavior features, not terminal features; port them to the new profile deliberately, keep or drop per feature |
+| A1 | `harness.py` substituted the client: `opencode mini --standalone` — mini is OpenCode's "minimal interactive interface" (fewer `/` commands, `ctrl+p` menu behavior) | `opencode mini --help`; old `harness.py` | **fixed** (2026-12-22): launches the **full TUI** `opencode --standalone --prompt START`. Full CLI has no `--model`/`--agent` ("Unrecognized flag"), so `harness.opencode_config` passes `model` and `default_agent: richy-ask` through `OPENCODE_CONFIG_CONTENT`. `--standalone` stays because v2.5.1 honors that config env and the Richy plugin's env **only** on a private server (shared service ignores both — probes below); sessions still share `opencode.db` |
+| A2 | Launch wrapped by `guard.attach` (stdio bridge, `RICHY_REVIEW_EDITS`, `check_profile`) + ask-first agent + injected `START` prompt | `guard.py`; probes | **fixed for full TUI**: guard sets `default_agent: "build"` in config (and keeps the edit-ask permission when `richy-ask` was requested) instead of inserting `--agent`; START prompt suffix unchanged; mini/run paths untouched. `tests/test_bridge.py` + `test_integrations.py` updated, 21 tests pass |
 | A3 | Everything runs inside `tmux -L richy-agent`: `tmux-256color`, `set-clipboard off`, status bar owns **F8** (dictation) and **F9** (hub) | `_tools/terminal`, `_tools/tmux.conf` | **open** → bypassed entirely by the rex profile; terminal profile keeps it |
 
 ## B. Presentation machinery welded to the engine
@@ -31,6 +31,11 @@ fixed here. Sources: repo audit + live proofs, 2026-12-22 (details in
 | C1 | Chat binding is env-derived (`CODEX_THREAD_ID` → `CLAUDE_CODE_SESSION_ID` → `uuid5(opencode:<OPENCODE_SESSION_ID>)` → `RICHY_CHAT_ID`); works wherever the agent runs | `richy:66-69` |
 | C2 | `resume` fails cleanly when unbound — no silent cross-chat fallback | `task_state.py:100-107` |
 | C3 | State is plain files (`memory/`, `03_handoff/records/`); workers use git worktrees with zero presentation refs | audit greps |
+| C4 | OpenCode 2.5.1 full CLI flags: `--standalone`, `--server`, `--auto`, `--continue/-c`, `--session/-s`, `--prompt/-p` (no `--model`/`--agent`; exit 1 "Unrecognized flag") | pty probes 2026-12-22 |
+| C5 | `OPENCODE_CONFIG_CONTENT` is honored by `--standalone` servers (footer showed the configured model and `Richy-Ask`) but **ignored by the shared background service** (footer stayed GLM-5.3); `OPENCODE_CONFIG` path env is not picked up either | pty probes |
+| C6 | `.opencode/plugins/richy.js` reads `RICHY_PROJECT_ROOT`/`RICHY_PYTHON`/`RICHY_REVIEW_EDITS`/`RICHY_REVIEW_PROBE` from the server process env. Probe file: created with `--standalone`, missing with the shared service | pty probes |
+| C7 | Sessions share one `opencode.db` between standalone servers and the background service (a `mini --standalone` chat appears in the shared `opencode session list` and was continued in the full TUI) | `session list`, Yury's continuation |
+| C8 | `opencode --prompt TEXT` (full TUI) sends the prompt; config `model` and `default_agent` select the model/agent (footer confirmed) | pty probes |
 
 ## D. Rex-side quirks (documented; upstream candidates for the rex-rune fork)
 
@@ -63,7 +68,7 @@ fixed here. Sources: repo audit + live proofs, 2026-12-22 (details in
 - [ ] Yury turns on **Remote control** for the host in Rex Rune (Settings →
       Remote Hosts, or palette → "Turn on remote control for …") so
       `session.select` is allowed, then presses `ctrl+alt+r`
-- [ ] A1+A2 — launcher profile for the rex presentation (client-fidelity test: full TUI, shared server, same `/` commands)
+- [x] A1+A2 — full OpenCode TUI launcher (`opencode --standalone --prompt START` + `OPENCODE_CONFIG_CONTENT` model/agent); guard adapted for the full-TUI shape
 - [ ] B1 — `./richy attention` gains the guarded rex push
 - [ ] A2/B4/B5 — decisions recorded above get a config surface
 - [ ] B3 — `setup --presentation rex`
