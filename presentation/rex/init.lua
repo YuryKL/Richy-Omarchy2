@@ -5,45 +5,95 @@ rex.plugin {
   module = "richy.plugin",
 }
 
--- Raise the selected agent's terminal. Currently the Richy Terminal
--- (org.richy.Terminal*, started via its user service) - same focus path
--- Richy's attention daemon uses, minus the tmux popup machinery.
-local AGENT_CLASS = "^org[.]richy[.]Terminal([.]Startup)?$"
+-- The Richy agent's home in Rex: a named session ("Richy") whose "Agent" tab
+-- is a Rex terminal running the Richy harness directly (no tmux). Anything
+-- Richy presents (handoffs, attention) can live beside it as its own tabs.
+-- ctrl+alt+r selects this session in the client, creating it if needed.
+local AGENT = {
+  session = "Richy",
+  window = "Agent",
+  block = "agent",
+  root = os.getenv("HOME") .. "/Work/Richy-Omarchy2",
+  command = { "./_tools/agent" },
+}
 
-local function agent_focus_once()
-  local h = rex.exec.start { "omarchy", "hyprland", "focus", "app", AGENT_CLASS }
-  local res = h:wait()
-  return type(res) == "table" and res.ok and true or false
+local function agent_layout()
+  return rex.layout.block {
+    flavor = "com.superlogical.terminal.shell",
+    label = AGENT.block,
+    options = {
+      command = AGENT.command,
+      cwd = AGENT.root,
+      shell = "none",
+      exit = { on_completion = false },
+    },
+  }
 end
 
-local function agent_open()
-  if agent_focus_once() then return "focused" end
-  local h = rex.exec.start { "systemctl", "--user", "start", "richy-terminal.service" }
-  h:wait()
-  for i = 1, 10 do
-    rex.sleep(0.2)
-    if agent_focus_once() then return "started+focused" end
+local function agent_window_in(sid)
+  local view, err = rex.call("session.view", { session_id = sid })
+  if view == nil then return nil, nil, err end
+  for _, w in ipairs(view.windows or {}) do
+    for _, layer in ipairs(w.layers or {}) do
+      for _, b in ipairs(layer.blocks or {}) do
+        if b.label == AGENT.block then return w.window_id, b.block_id end
+      end
+    end
   end
-  return "not found"
+  return nil
+end
+
+local function ensure_agent_session()
+  local list, lerr = rex.call("session.list")
+  if list == nil then return nil, lerr end
+  for _, s in ipairs(list.sessions or {}) do
+    if s.label == AGENT.session then
+      local wid, bid = agent_window_in(s.session_id)
+      if wid then return { session_id = s.session_id, window_id = wid, block_id = bid } end
+      -- session exists but its agent terminal is gone: reopen it in a tab
+      local w, werr = rex.call("session.new_window", {
+        session_id = s.session_id,
+        window_label = AGENT.window,
+        layout = agent_layout(),
+      })
+      if w == nil then return nil, werr end
+      return { session_id = s.session_id, window_id = w.window_id,
+               block_id = w.block_ids and w.block_ids[1] }
+    end
+  end
+  local created, cerr = rex.call("session.create", {
+    label = AGENT.session,
+    initial_windows = { { window_label = AGENT.window, layout = agent_layout() } },
+  })
+  if created == nil then return nil, cerr end
+  local w = created.initial_windows and created.initial_windows[1] or {}
+  return { session_id = created.session_id, window_id = w.window_id,
+           block_id = w.block_ids and w.block_ids[1] }
 end
 
 rex.action {
   name = "richy_agent_open",
   title = "Open Richy Agent",
-  description = "Raises the selected agent terminal (Richy Terminal), starting it if needed.",
+  description = "Shows the Richy agent session in Rex, opening its agent terminal if needed.",
   run = function(ctx, args)
-    return { status = agent_open() }
+    local res, err = ensure_agent_session()
+    if res == nil then error(err or "cannot open the Richy session", 0) end
+    if ctx and ctx.client_id then
+      rex.client.queue("session.select", {
+        session_id = res.session_id,
+        window_id = res.window_id,
+      })
+    end
+    return res
   end,
 }
 
 -- Client chords (apply after `rex config reload`):
---   ctrl+alt+r  raise the Richy Terminal (selected agent)
+--   ctrl+alt+r  show the Richy agent session (named "Richy") in Rex
 --   ctrl+alt+o  open the latest handoff INSIDE the current tab
 -- Chords must be validated by physical press: Omarchy's shell emoji-completion
 -- plugin hijacked ctrl+alt+h via a layer-shell intercept invisible to hyprctl.
-rex.bind("ctrl+alt+r", function(ctx, ev)
-  agent_open()
-end)
+rex.bind("ctrl+alt+r", "richy_agent_open")
 
 rex.bind("ctrl+alt+o", function(ctx, ev)
   local f = io.open("/tmp/opencode/rex-plugin-dump.txt", "a")

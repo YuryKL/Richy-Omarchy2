@@ -45,16 +45,24 @@ fixed here. Sources: repo audit + live proofs, 2026-12-22 (details in
 | D7 | `rex.call(method, args)` returns `result, err` — failures give **nil + message, never raise**; discarding the second value hides every error | always capture both |
 | D8 | Session-scoped plugin calls 409 "stream is not attached" until `rex.call("session.attach", {session_id=…})`; `rex.invoke` runs **actions**, not API methods; plugin-env `rex.session` is empty (sugar lives in config/script envs) | attach first; use `rex.call` in plugins, `rex.session.*` in init.lua |
 | D9 | `rex api ls` truncates the method list — `new_split`/`new_block`/`new_layer` only appear in `help.all` | `rex api call help.all '{}'` |
+| D10 | `rex.client.queue("session.select", …)` is refused until **Remote control** is on for the host in Rex Rune (Settings → Remote Hosts; stored as `hosts[].remote_control` in `~/.config/rex-rune/workspace.json`) — "The person at that computer can turn it on" | one-time client consent |
+| D11 | `session.focus_block` / `focus_window` do NOT switch the client to another session — only the client action `session.select` does | `rex.client.queue("session.select", {session_id, window_id})` |
 
 ## Work order (from the plan)
 
 - [x] P0 — plugin vendored here (`presentation/rex/`)
 - [x] chord UX v2 — ctrl+alt+o splits handoff into the **current tab** (no
-      context switch); q self-closes; ctrl+alt+r / `richy_agent_open` raises
-      the Richy Terminal (verified `{"status":"focused"}`); universal close
-      is Ctrl+Shift+W (`client.close`)
-- [ ] physical test: ctrl+alt+o v2 (in-tab split) and ctrl+alt+r — awaiting
-      Yury's keypresses; bind ctx + split errors log to the plugin dump
+      context switch); q self-closes; universal close is Ctrl+Shift+W
+      (`client.close`)
+- [x] agent session — a named **Richy** Rex session whose `Agent` tab is a Rex
+      terminal running the Richy harness (`./_tools/agent`, cwd = repo root,
+      no tmux). `ctrl+alt+r` (`richy_agent_open`) selects it via the client
+      action `session.select`, creating session/window if missing. Verified
+      headlessly: session + Agent window + terminal running the Richy harness
+      were created (`rex ls` shows `Richy`; capture shows the Hub picker)
+- [ ] Yury turns on **Remote control** for the host in Rex Rune (Settings →
+      Remote Hosts, or palette → "Turn on remote control for …") so
+      `session.select` is allowed, then presses `ctrl+alt+r`
 - [ ] A1+A2 — launcher profile for the rex presentation (client-fidelity test: full TUI, shared server, same `/` commands)
 - [ ] B1 — `./richy attention` gains the guarded rex push
 - [ ] A2/B4/B5 — decisions recorded above get a config surface

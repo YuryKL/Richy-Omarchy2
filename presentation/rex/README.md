@@ -29,7 +29,7 @@ rex api call server.plugin_restart '{"name":"richy"}'
 rex -s <session> do richy_handoff_show      # latest handoff in a focused tab
 rex -s <session> do richy.status.refresh    # push after a checkpoint/note
 rex -s <session> do richy_attention kind=done message="finished"   # or kind=question
-rex do richy_agent_open                     # raise the Richy Terminal (selected agent)
+rex do richy_agent_open                     # show the Richy agent session (opens it if needed)
 ```
 
 Client chords (after `rex config reload`):
@@ -37,7 +37,14 @@ Client chords (after `rex config reload`):
 | chord | does |
 |---|---|
 | `ctrl+alt+o` | open the latest handoff **inside the current tab** (splits the focused pane; no context switch) |
-| `ctrl+alt+r` | raise the Richy Terminal, starting its service if needed |
+| `ctrl+alt+r` | select the **Richy** session in the client — its **Agent** tab is a Rex terminal running `./_tools/agent` (the Richy harness, no tmux); creates it on first use |
+
+`ctrl+alt+r` uses the client action `session.select` through `rex.client.queue`.
+Rex Rune refuses it until **Remote control** is on for this host (the client's
+one-time consent: Settings → Remote Hosts, or Command Palette → "Turn on remote
+control for <host>"). The Richy session itself is named `Richy`; its agent tab
+is window `Agent`, and it can gain presentation tabs (handoff, attention) of
+its own.
 
 In the handoff pane: `n`/`p` (record), `r` (latest), `j/k/↑↓/g/G/PgUp/PgDn`
 (scroll), **`q` closes the pane** (and its tab if it was the only pane).
