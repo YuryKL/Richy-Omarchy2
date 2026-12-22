@@ -28,7 +28,7 @@ RUNS = ROOT / ".richy-runtime/regression"
 # the same workspace the user sees. Extra desktop entry points have no CLI verb.
 DESKTOP = {"agent", "terminal", "dictate"}
 HELPERS = {"hub_launch", "bridge", "guard", "updater", "vm", "backup", "attention", "dictate", "launcher_check", "task_state", "terminal_width",
-           "workers", "worker_claims", "worker_linear", "worker_run", "worker_github",
+           "workers", "worker_claims", "worker_linear", "worker_run", "worker_github", "presentation",
            "integrations", "development", "harness", "provider_review", "setup", "connections", "install_desktop", "desktop_options", "voice_setup", "improve", "project_board"}
 MODULES = {"test_hub_checks": "hub", "test_command_center": "hub", "test_hub": "hub", "test_hub_launch": "hub", "test_hub_stress": "hub", "test_bridge": "bridge", "test_update": "update", "test_vm": "vm", "test_backup": "backup",
            "test_use_workflow": "test-use", "test_phone": "phone", "test_windows": "windows", "test_by_use": "test-use", "test_terminal_width": "terminal-width",
@@ -50,7 +50,11 @@ def target(case):
     if module == "test_surfaces":
         if cls == "Navigation":
             return "skill/richy-navigation"
-        return "tool/" + ("marketplace" if cls == "Marketplace" else name)
+        if cls == "Marketplace":
+            return "tool/marketplace"
+        name = {"attention-pushes-to-rex-when-selected": "attention",
+                "presentation-choice-round-trip": "attention"}.get(name, name)
+        return "tool/" + name
     if module == "test_task_state":
         if name.startswith("resume-"):
             return "tool/resume"

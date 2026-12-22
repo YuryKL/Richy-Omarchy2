@@ -65,14 +65,19 @@ fixed here. Sources: repo audit + live proofs, 2026-12-22 (details in
       action `session.select`, creating session/window if missing. Verified
       headlessly: session + Agent window + terminal running the Richy harness
       were created (`rex ls` shows `Richy`; capture shows the Hub picker)
-- [ ] Yury turns on **Remote control** for the host in Rex Rune (Settings →
-      Remote Hosts, or palette → "Turn on remote control for …") so
-      `session.select` is allowed, then presses `ctrl+alt+r`
+- [x] Yury turned on **Remote control** for the host in Rex Rune; `ctrl+alt+r`
+      selects the Richy session, `ctrl+alt+o` splits the handoff in-tab
 - [x] A1+A2 — full OpenCode TUI launcher (`opencode --standalone --prompt START` + `OPENCODE_CONFIG_CONTENT` model/agent); guard adapted for the full-TUI shape
 - [x] B1 — `./richy attention` pushes to Rex when presentation is rex (file +
       env marker on the Agent terminal); `--message` shown in the note
 - [ ] A2/B4/B5 — decisions recorded above get a config surface
 - [x] B3 — `setup --presentation rex` (plugin install + backup, presentation
       config, stops the desktop watcher)
-- [ ] chat-continuity live test (full opencode, shared server, close/reopen, `./richy resume`)
-- [ ] by-use tests for the rex profile (capture-based)
+- [x] chat-continuity: the full TUI launched by the new harness sets
+      `OPENCODE_SESSION_ID` for tool shells; this continued chat (`ses_d60a81…`)
+      crossed mini → full TUI and `./richy resume` returns `status: bound`;
+      sessions share `opencode.db` between standalone servers and the shared
+      service
+- [x] by-use tests — `presentation/rex/test_rex.py` (live capture against a
+      scratch Rex session: handoff render + palette HTML, n/r record nav, q
+      self-close, attention note, `./richy attention` push); ran OK live

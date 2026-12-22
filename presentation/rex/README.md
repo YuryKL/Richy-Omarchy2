@@ -72,10 +72,19 @@ or per launch with `RICHY_PRESENTATION=rex` / `RICHY_REX_SESSION` — the Agent
 terminal created by `ctrl+alt+r` sets both. Guarded: no `rex` on PATH or a
 failed call never breaks the terminal signal.
 
+## Test
+
+```sh
+python3 presentation/rex/test_rex.py
+```
+
+Needs a live Rex server; runs in a scratch session and cleans up. Skips when
+`rex` or a server is absent.
+
 ## Status
 
 - [x] Blocks proven live (2026-12-22): styled rendering, record navigation,
       push refresh, attention proof verified client-side
-- [ ] `./richy attention` does the push itself (see
-      [ISSUES.md](ISSUES.md) B1)
-- [ ] `setup --presentation rex` installs this path (B3)
+- [x] `./richy attention` pushes the signal (see Attention above)
+- [x] `setup --presentation rex` installs this path
+- Live check: `python3 presentation/rex/test_rex.py` (scratch session, capture-based)
